@@ -15,7 +15,21 @@ On Ubuntu, install Docker Engine and the Compose plugin, then clone the reposito
 5. Check `docker compose ps` and `docker compose logs app`. The database starts first, the app initializes its schema and samples, and Nginx starts after the app is healthy.
 6. Open `http://127.0.0.1:8080` on the server. For access from your computer without public HTTP, use an SSH tunnel such as `ssh -L 8080:127.0.0.1:8080 user@server`, then open that address on your computer.
 
-Only Nginx publishes a host port. Change `HTTP_PORT` or `BIND_ADDRESS` in `.env` if needed. HTTP defaults to loopback because the application uses HTTP Basic authentication. Use HTTPS for remote access.
+Nginx publishes the HTTP host port. Change `HTTP_PORT` or `BIND_ADDRESS` in `.env` if needed. HTTP defaults to loopback because the application uses HTTP Basic authentication. Use HTTPS for remote access. PostgreSQL also publishes a loopback-only port for SSH tunneling.
+
+## Connect to PostgreSQL from another computer
+
+The default mapping is `127.0.0.1:5432` on the Ubuntu host. From your computer, open an SSH tunnel and keep it running
+
+```bash
+ssh -N -L 15432:127.0.0.1:5432 user@ubuntu-server
+```
+
+In DBeaver, pgAdmin or psql, use host `127.0.0.1`, port `15432`, database `NEC`, and your PostgreSQL username and password. The SSH connection encrypts traffic to the server. If `PG_HOST_PORT` differs from 5432, use that value on the right side of the tunnel command.
+
+For direct access over a trusted private network or VPN, set `PG_BIND_ADDRESS` in `.env` to the Ubuntu server's private interface address and recreate the database container with `docker compose up -d`. Connect to that address and `PG_HOST_PORT`. Restrict source addresses at your network firewall and use a VPN or configure PostgreSQL TLS before transmitting credentials over an untrusted network. Docker-published ports can bypass UFW rules. Avoid binding the database to `0.0.0.0` on a public server.
+
+For routine viewing, use a dedicated read-only PostgreSQL role where possible. The application database credentials are configured in the private `.env` file.
 
 ### HTTPS with bundled Nginx
 
