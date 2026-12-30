@@ -1,0 +1,9 @@
+# Add this location to an existing Nginx server block on the shared Docker network.
+# This example serves the app at the root of a dedicated hostname.
+location / {
+    proxy_pass http://nec-capstone-app:3000;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
