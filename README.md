@@ -4,15 +4,16 @@ A placement-coordinator register for final-year Information Technology capstone 
 
 ## Standalone deployment
 
-The Compose project runs PostgreSQL 19, the Node.js application and Nginx. It creates its own networks and persistent database volume. No existing PostgreSQL or Nginx installation is required.
+The Compose project runs PostgreSQL 19, the Node.js application and Nginx. It creates its own networks and stores PostgreSQL data in the host directory `/datadrive/db`. No existing PostgreSQL or Nginx installation is required.
 
 On Ubuntu, install Docker Engine and the Compose plugin, then clone the repository and enter its directory.
 
 1. Run `cp .env.example .env` and `chmod 600 .env`.
 2. Edit `.env` and set strong, unique values for `POSTGRES_PASSWORD` and `APP_PASSWORD`. The default login is `coordinator`. Keep the file private.
-3. Run `docker compose up -d --build`.
-4. Check `docker compose ps` and `docker compose logs app`. The database starts first, the app initializes its schema and samples, and Nginx starts after the app is healthy.
-5. Open `http://127.0.0.1:8080` on the server. For access from your computer without public HTTP, use an SSH tunnel such as `ssh -L 8080:127.0.0.1:8080 user@server`, then open that address on your computer.
+3. Ensure the data drive is mounted, then run `sudo mkdir -p /datadrive/db`. The PostgreSQL container must be able to write to this directory. Compose will stop if the host path does not exist.
+4. Run `docker compose up -d --build`.
+5. Check `docker compose ps` and `docker compose logs app`. The database starts first, the app initializes its schema and samples, and Nginx starts after the app is healthy.
+6. Open `http://127.0.0.1:8080` on the server. For access from your computer without public HTTP, use an SSH tunnel such as `ssh -L 8080:127.0.0.1:8080 user@server`, then open that address on your computer.
 
 Only Nginx publishes a host port. Change `HTTP_PORT` or `BIND_ADDRESS` in `.env` if needed. HTTP defaults to loopback because the application uses HTTP Basic authentication. Use HTTPS for remote access.
 
@@ -24,11 +25,13 @@ Run `docker compose -f compose.yaml -f compose.tls.yaml up -d --build`. This ena
 
 ### Database and sample data
 
-The PostgreSQL image initializes the quoted database `NEC` and the configured user on first start. The app creates the `capstone` schema, opportunity table and migration table. PostgreSQL data persists in the named `pg_data` volume, mounted at the PostgreSQL 18+ data directory parent.
+The PostgreSQL image initializes the quoted database `NEC` and the configured user on first start. The app creates the `capstone` schema, opportunity table and migration table. The host directory `/datadrive/db` is bind-mounted at `/var/lib/postgresql`, the PostgreSQL 18+ data directory parent.
 
 With `SEED_SAMPLE_DATA=true`, the first successful initialization inserts 30 fictional opportunities. A migration marker prevents duplicate inserts on subsequent starts, including after a sample is deleted. Set it to `false` before the first start to skip samples. Existing records are retained.
 
-Use `docker compose down` to stop the stack while retaining data. Avoid `docker compose down -v` unless you intend to permanently delete the database volume. Back up the database regularly. For example, from the project directory run `docker compose exec -T db pg_dump -U nec_app -d NEC > nec-backup.sql`, adjusting the user if you changed it. Changing the PostgreSQL password in `.env` after initialization also requires changing the database role password.
+Use `docker compose down` to stop the stack while retaining data. Back up the database regularly. For example, from the project directory run `docker compose exec -T db pg_dump -U nec_app -d NEC > nec-backup.sql`, adjusting the user if you changed it. Changing the PostgreSQL password in `.env` after initialization also requires changing the database role password.
+
+If you previously ran the named-volume configuration, back up that database before switching. The new bind mount does not automatically copy data from the old volume. Restore your backup into the new database before starting the app, and retain the old volume until you have verified the restore.
 
 ## Local development
 

@@ -10,7 +10,11 @@ services:
       POSTGRES_DB: NEC
     volumes:
       # PostgreSQL 18+ stores its versioned data below this directory.
-      - pg_data:/var/lib/postgresql
+      - type: bind
+        source: /datadrive/db
+        target: /var/lib/postgresql
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d NEC"]
       interval: 5s
@@ -53,9 +57,6 @@ services:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     networks:
       - web
-
-volumes:
-  pg_data:
 
 networks:
   database:
