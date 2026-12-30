@@ -16,7 +16,7 @@ services:
         bind:
           create_host_path: false
     ports:
-      - "${PG_BIND_ADDRESS:-127.0.0.1}:${PG_HOST_PORT:-5432}:5432"
+      - "${PG_BIND_ADDRESS:?Set PG_BIND_ADDRESS to the Ubuntu private interface IP}:${PG_HOST_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d NEC"]
       interval: 5s

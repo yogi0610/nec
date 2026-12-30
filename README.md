@@ -10,24 +10,26 @@ On Ubuntu, install Docker Engine and the Compose plugin, then clone the reposito
 
 1. Run `cp .env.example .env` and `chmod 600 .env`.
 2. Edit `.env` and set strong, unique values for `POSTGRES_PASSWORD` and `APP_PASSWORD`. The default login is `coordinator`. Keep the file private.
-3. Ensure the data drive is mounted, then run `sudo mkdir -p /datadrive/db`. The PostgreSQL container must be able to write to this directory. Compose will stop if the host path does not exist.
+3. Set `PG_BIND_ADDRESS` in `.env` to the Ubuntu server's private interface IP. Ensure the data drive is mounted, then run `sudo mkdir -p /datadrive/db`. The PostgreSQL container must be able to write to this directory. Compose will stop if the host path does not exist.
 4. Run `docker compose up -d --build`.
 5. Check `docker compose ps` and `docker compose logs app`. The database starts first, the app initializes its schema and samples, and Nginx starts after the app is healthy.
 6. Open `http://127.0.0.1:8080` on the server. For access from your computer without public HTTP, use an SSH tunnel such as `ssh -L 8080:127.0.0.1:8080 user@server`, then open that address on your computer.
 
-Nginx publishes the HTTP host port. Change `HTTP_PORT` or `BIND_ADDRESS` in `.env` if needed. HTTP defaults to loopback because the application uses HTTP Basic authentication. Use HTTPS for remote access. PostgreSQL also publishes a loopback-only port for SSH tunneling.
+Nginx publishes the HTTP host port. Change `HTTP_PORT` or `BIND_ADDRESS` in `.env` if needed. HTTP defaults to loopback because the application uses HTTP Basic authentication. Use HTTPS for remote access. PostgreSQL publishes port 5432 on the interface specified by `PG_BIND_ADDRESS`.
 
 ## Connect to PostgreSQL from another computer
 
-The default mapping is `127.0.0.1:5432` on the Ubuntu host. From your computer, open an SSH tunnel and keep it running
+For a direct connection, set `PG_BIND_ADDRESS` in `.env` to the Ubuntu server's private interface IP, for example `192.168.1.10`. Find the interface address with `ip -brief address`. Apply changes with `docker compose up -d`. In DBeaver or pgAdmin, use that IP as the host, port `5432`, database `NEC`, and the PostgreSQL credentials from your private `.env`. Change `PG_HOST_PORT` if needed.
+
+Before starting the stack, restrict inbound TCP 5432 to trusted client IPs at your network firewall. Docker-published ports can bypass UFW rules. The bundled PostgreSQL configuration does not enable TLS, so use a VPN or configure PostgreSQL TLS before sending data over an untrusted network. Avoid unrestricted public access and use a dedicated least-privilege database role for external clients.
+
+For SSH tunneling, open a tunnel from your computer and keep it running
 
 ```bash
-ssh -N -L 15432:127.0.0.1:5432 user@ubuntu-server
+ssh -N -L 15432:192.168.1.10:5432 user@ubuntu-server
 ```
 
-In DBeaver, pgAdmin or psql, use host `127.0.0.1`, port `15432`, database `NEC`, and your PostgreSQL username and password. The SSH connection encrypts traffic to the server. If `PG_HOST_PORT` differs from 5432, use that value on the right side of the tunnel command.
-
-For direct access over a trusted private network or VPN, set `PG_BIND_ADDRESS` in `.env` to the Ubuntu server's private interface address and recreate the database container with `docker compose up -d`. Connect to that address and `PG_HOST_PORT`. Restrict source addresses at your network firewall and use a VPN or configure PostgreSQL TLS before transmitting credentials over an untrusted network. Docker-published ports can bypass UFW rules. Avoid binding the database to `0.0.0.0` on a public server.
+Replace `192.168.1.10` with the address configured in `PG_BIND_ADDRESS`. For the tunnel, use host `127.0.0.1` and port `15432` in DBeaver, pgAdmin or psql. The SSH connection encrypts traffic to the server. If `PG_HOST_PORT` differs from 5432, use that value on the right side of the tunnel command.
 
 For routine viewing, use a dedicated read-only PostgreSQL role where possible. The application database credentials are configured in the private `.env` file.
 
