@@ -1,33 +1,48 @@
+name: nec-capstone
+
 services:
+  db:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nec_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: NEC
+    volumes:
+      # PostgreSQL 18+ stores its versioned data below this directory.
+      - pg_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d NEC"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - database
+
   app:
     build: .
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
-      PGHOST: ${PGHOST:?Set PGHOST in .env}
-      PGPORT: ${PGPORT:-5432}
-      PGUSER: ${PGUSER:?Set PGUSER in .env}
-      PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
-      PGDATABASE: ${PGDATABASE:-NEC}
-      PGMAINTENANCE_DB: ${PGMAINTENANCE_DB:-postgres}
-      PGSSL: ${PGSSL:-false}
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER:-nec_app}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATABASE: NEC
+      PGMAINTENANCE_DB: postgres
       SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-true}
       APP_USERNAME: ${APP_USERNAME:-coordinator}
-      APP_PASSWORD: ${APP_PASSWORD:?Set a strong APP_PASSWORD in .env}
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
       PORT: 3000
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
     networks:
-      shared:
-        aliases:
-          - nec-capstone-app
+      - database
+      - web
 
   nginx:
     image: nginx:stable-alpine
-    profiles: ["proxy"]
     restart: unless-stopped
     depends_on:
       app:
@@ -37,9 +52,12 @@ services:
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     networks:
-      - shared
+      - web
+
+volumes:
+  pg_data:
 
 networks:
-  shared:
-    external: true
-    name: ${SHARED_NETWORK:?Set SHARED_NETWORK in .env}
+  database:
+    internal: true
+  web:
